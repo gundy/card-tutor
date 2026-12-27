@@ -21,19 +21,24 @@ npm run build          # builds both sites into apps/*/dist
 
 Each app is a standalone static site. Deploy each app's `dist/` folder on its own.
 
-## Deploying to Cloudflare Pages
+## Deploying to Cloudflare
 
-Create one Pages project per site, both connected to this repository:
+Each site is its own Cloudflare Worker that only serves static files, configured by `apps/<app>/wrangler.jsonc`.
+The `name` in each file must match the Worker's name in the Cloudflare dashboard.
 
-| Setting | Euchre site | Cribbage site |
+**From your machine:** `npm run deploy -w @tutor/euchre` (or `@tutor/cribbage`) builds the site and deploys it.
+
+**Workers Builds (Git integration):** connect both Workers to this repository and leave the root directory as the
+repository root:
+
+| Setting | Euchre Worker | Cribbage Worker |
 | --- | --- | --- |
-| Root directory | *(repository root)* | *(repository root)* |
 | Build command | `npm run build -w @tutor/euchre` | `npm run build -w @tutor/cribbage` |
-| Build output directory | `apps/euchre/dist` | `apps/cribbage/dist` |
-| Environment variable (optional) | `VITE_CRIBBAGE_URL` = the cribbage site's URL | `VITE_EUCHRE_URL` = the euchre site's URL |
+| Deploy command | `npx wrangler deploy --config apps/euchre/wrangler.jsonc` | `npx wrangler deploy --config apps/cribbage/wrangler.jsonc` |
+| Build variable (optional) | `VITE_CRIBBAGE_URL` = the cribbage site's URL | `VITE_EUCHRE_URL` = the euchre site's URL |
 
 The Node version comes from `.nvmrc`. The header link to the other site appears only when its URL variable is set
-(in local development it points at the other dev server).
+at build time (in local development it points at the other dev server).
 
 ## Layout
 

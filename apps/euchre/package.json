@@ -9,7 +9,8 @@
     "typecheck": "tsc -b",
     "preview": "vite preview --port 4173",
     "test": "vitest run",
-    "strength": "SCRIPTS=1 vitest run --silent=false strength"
+    "strength": "SCRIPTS=1 vitest run --silent=false strength",
+    "deploy": "npm run build && wrangler deploy"
   },
   "dependencies": {
     "@tutor/cards": "*",
