@@ -9,7 +9,10 @@ import { boardPosition } from './board';
 
 /** Seed from the position, so analysing the same position twice gives the same answer. */
 export function positionSeed(s: CribState, p: number): number {
-  const key = JSON.stringify([p, s.dealer, s.scores, s.hands, s.toPlay, s.plays, s.starter, s.discards[p]]);
+  return hashKey(JSON.stringify([p, s.dealer, s.scores, s.hands, s.toPlay, s.plays, s.starter, s.discards[p]]));
+}
+
+function hashKey(key: string): number {
   let h = 0x811c9dc5;
   for (let i = 0; i < key.length; i++) h = Math.imul(h ^ key.charCodeAt(i), 0x01000193);
   return h >>> 0;
@@ -46,7 +49,8 @@ export interface DiscardAnalysis {
 const PEG_ESTIMATE: Record<number, number> = { 2: 3, 3: 2.5, 4: 2.5 };
 
 export function analyzeDiscard(s: CribState, p: number, opts: { samples?: number; seed?: number } = {}): DiscardAnalysis {
-  const rng: Rng = makeRng(opts.seed ?? positionSeed(s, p));
+  // Seed from the player's own cards only, so the choice doesn't depend on anything they can't see.
+  const rng: Rng = makeRng(opts.seed ?? hashKey(JSON.stringify([p, s.dealer, s.scores, s.hands[p]])));
   const hand = s.hands[p];
   const k = discardCount(s.rules);
   const pool = newDeck().filter((c) => !hand.includes(c));

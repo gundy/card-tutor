@@ -99,6 +99,8 @@ export function useGame() {
   const [paused, setPaused] = useState(false);
   const [tally, setTally] = useState({ decisions: 0, best: 0, mistakes: 0, lost: 0 });
   const [gameOver, setGameOver] = useState<number | null>(null);
+  /** Pause the bots (e.g. while reviewing or exploring). */
+  const [suspended, setSuspended] = useState(false);
   const handRef = useRef(hand);
   handRef.current = hand;
   const handId = useRef(1);
@@ -146,7 +148,7 @@ export function useGame() {
   // Bots take their turns.
   useEffect(() => {
     const actionable = ['bid1', 'bid2', 'discard', 'play'].includes(hand.phase);
-    if (!actionable || hand.turn === 0 || shownTrick || paused || awaitingFeedback || gameOver !== null) return;
+    if (!actionable || hand.turn === 0 || shownTrick || paused || awaitingFeedback || gameOver !== null || suspended) return;
     let cancelled = false;
     const t = setTimeout(async () => {
       const a = await botAction(hand, settings.aiLevel);
@@ -156,7 +158,7 @@ export function useGame() {
       cancelled = true;
       clearTimeout(t);
     };
-  }, [hand, shownTrick, paused, awaitingFeedback, settings.aiLevel, settings.speed, apply, gameOver]);
+  }, [hand, shownTrick, paused, awaitingFeedback, settings.aiLevel, settings.speed, apply, gameOver, suspended]);
 
   const humanAct = useCallback(
     (a: Action) => {
@@ -268,6 +270,7 @@ export function useGame() {
     newGame,
     tally,
     gameOver,
+    setSuspended,
   };
 }
 

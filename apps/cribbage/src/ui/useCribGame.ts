@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { isBadGrade, isGoodGrade } from '@tutor/ui';
 import type { Card } from '../engine/cards';
-import { type CribState, type NumPlayers, applyAction, deal, discardCount, newGame, showScore } from '../engine/game';
+import { type Action, type CribState, type NumPlayers, actor, applyAction, deal, discardCount, newGame, showScore } from '../engine/game';
 import { type AiLevel, botAction } from '../ai/bots';
 import { type DiscardAnalysis, analyzeDiscard } from '../ai/discard';
 import { type PegAnalysis, analyzePeg } from '../ai/pegging';
@@ -49,9 +49,17 @@ export interface Coaching {
   state: CribState;
 }
 
+/** One move in the real game: the position before it, and what was done. */
+export interface Decision {
+  player: number;
+  state: CribState;
+  action: Action;
+}
+
 export interface HandLog {
   hand: number;
   final: CribState;
+  decisions: Decision[];
 }
 
 const rulesOf = (st: Settings) => ({ numPlayers: st.numPlayers, target: 121, muggins: st.muggins });
@@ -68,8 +76,23 @@ export function useCribGame() {
   const [history, setHistory] = useState<HandLog[]>([]);
   /** Counting practice: what you claimed for the current show item, once submitted. */
   const [claim, setClaim] = useState<number | null>(null);
+  const [decisions, setDecisions] = useState<Decision[]>([]);
+  /** Pause the bots (e.g. while exploring). */
+  const [suspended, setSuspended] = useState(false);
   const gameRef = useRef(game);
   gameRef.current = game;
+
+  /** Apply actions in order, recording each as a decision. */
+  const step = (before: CribState, actions: Action[]): CribState => {
+    let s = before;
+    const recs: Decision[] = [];
+    for (const a of actions) {
+      recs.push({ player: a.type === 'discard' ? a.player : actor(s), state: s, action: a });
+      s = applyAction(s, a);
+    }
+    setDecisions((d) => [...d, ...recs]);
+    return s;
+  };
 
   const setSettings = useCallback((patch: Partial<Settings>) => {
     setSettingsState((old) => {
@@ -88,6 +111,7 @@ export function useCribGame() {
       setPaused(false);
       setHistory([]);
       setClaim(null);
+      setDecisions([]);
     },
     [settings],
   );
@@ -97,7 +121,7 @@ export function useCribGame() {
 
   // Bots: discard together; peg in turn; the show advances on a timer (or waits for your count).
   useEffect(() => {
-    if (paused) return;
+    if (paused || suspended) return;
     const g = game;
     let delay: number = SPEED[settings.speed][0];
     let act: (() => CribState) | null = null;
@@ -105,22 +129,22 @@ export function useCribGame() {
       act = () => {
         let s = g;
         for (let p = 1; p < s.rules.numPlayers; p++) {
-          if (!s.discards[p]) s = applyAction(s, botAction(s, settings.aiLevel, Math.random, p));
+          if (!s.discards[p]) s = step(s, [botAction(s, settings.aiLevel, Math.random, p)]);
         }
         return s;
       };
     } else if (g.phase === 'play' && g.turn !== 0) {
-      act = () => applyAction(g, botAction(g, settings.aiLevel));
+      act = () => step(g, [botAction(g, settings.aiLevel)]);
     } else if (g.phase === 'show' && !humanCounts) {
       delay = SPEED[settings.speed][1];
-      act = () => applyAction(g, { type: 'count' });
+      act = () => step(g, [{ type: 'count' }]);
     }
     if (!act) return;
     const t = setTimeout(() => {
       if (gameRef.current === g) setGame(act!());
     }, delay);
     return () => clearTimeout(t);
-  }, [game, paused, settings.aiLevel, settings.speed, humanCounts]);
+  }, [game, paused, suspended, settings.aiLevel, settings.speed, humanCounts]);
 
   const grade = useCallback(
     (before: CribState, ex: Explanation, an: DiscardAnalysis | PegAnalysis, chosen: Card[] | Card) => {
@@ -146,7 +170,7 @@ export function useCribGame() {
     const before = gameRef.current;
     if (before.phase !== 'discard' || before.discards[0] || selected.length !== discardCount(before.rules)) return;
     setHint(null);
-    setGame(applyAction(before, { type: 'discard', player: 0, cards: selected }));
+    setGame(step(before, [{ type: 'discard', player: 0, cards: selected }]));
     setSelected([]);
     if (settings.liveFeedback) {
       // Grade with the same analysis the hint showed, if you asked for one here.
@@ -160,7 +184,7 @@ export function useCribGame() {
       const before = gameRef.current;
       if (before.phase !== 'play' || before.turn !== 0) return;
       setHint(null);
-      setGame(applyAction(before, { type: 'play', card: c }));
+      setGame(step(before, [{ type: 'play', card: c }]));
       if (settings.liveFeedback) {
         const an = hint && hint.state === before && !('endgameNeed' in hint.an) ? hint.an : analyzePeg(before, 0);
         if (an.options.length > 1) grade(before, explainPeg(before, 0, an, c), an, c);
@@ -174,13 +198,13 @@ export function useCribGame() {
   const finishCount = () => {
     const g = gameRef.current;
     if (g.phase !== 'show') return;
-    setGame(applyAction(g, { type: 'count', claimed: claim ?? undefined }));
+    setGame(step(g, [{ type: 'count', claimed: claim ?? undefined }]));
     setClaim(null);
   };
   /** Skip the wait on an automatic count. */
   const nextCount = () => {
     const g = gameRef.current;
-    if (g.phase === 'show' && !humanCounts) setGame(applyAction(g, { type: 'count' }));
+    if (g.phase === 'show' && !humanCounts) setGame(step(g, [{ type: 'count' }]));
   };
 
   const requestHint = () => {
@@ -196,7 +220,13 @@ export function useCribGame() {
 
   const takeBack = () => {
     if (!feedback) return;
-    setGame(feedback.before);
+    const before = feedback.before;
+    setGame(before);
+    // Forget everything from the taken-back decision on.
+    setDecisions((d) => {
+      const i = d.findIndex((x) => x.state === before && x.player === 0);
+      return i >= 0 ? d.slice(0, i) : d;
+    });
     setFeedback(null);
     setPaused(false);
     setSelected([]);
@@ -204,7 +234,8 @@ export function useCribGame() {
 
   const nextHand = () => {
     const g = gameRef.current;
-    setHistory((h) => [...h, { hand: g.handNumber, final: g }]);
+    setHistory((h) => [...h, { hand: g.handNumber, final: g, decisions }]);
+    setDecisions([]);
     setGame(deal(g, (g.dealer + 1) % g.rules.numPlayers));
     setFeedback(null);
     setHint(null);
@@ -238,6 +269,9 @@ export function useCribGame() {
     finishCount,
     nextCount,
     currentShowScore,
+    decisions,
+    currentLog: { hand: game.handNumber, final: game, decisions } as HandLog,
+    setSuspended,
   };
 }
 

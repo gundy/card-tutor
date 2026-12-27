@@ -11,8 +11,11 @@ import { Table } from './Table';
 import { ExplanationView } from './Coach';
 import { CardView } from './CardView';
 import { TrickHistory } from './Tricks';
+import { ExploreView } from './ExploreView';
+import type { AiLevel } from '../ai/client';
 
-export function ReviewView({ record, onClose }: { record: HandRecord; onClose: () => void }) {
+export function ReviewView({ record, onClose, aiLevel }: { record: HandRecord; onClose: () => void; aiLevel: AiLevel }) {
+  const [exploreFrom, setExploreFrom] = useState<number | null>(null);
   const { decisions, final } = record;
   const [idx, setIdx] = useState(0);
   const [analyses, setAnalyses] = useState<Record<number, Analysis>>({});
@@ -75,6 +78,9 @@ export function ReviewView({ record, onClose }: { record: HandRecord; onClose: (
     }
   };
 
+  if (exploreFrom !== null)
+    return <ExploreView record={record} start={exploreFrom} level={aiLevel} onClose={() => setExploreFrom(null)} />;
+
   return (
     <div className="modal-backdrop review">
       <div className="modal wide">
@@ -118,6 +124,9 @@ export function ReviewView({ record, onClose }: { record: HandRecord; onClose: (
                 <h3>
                   {seatName(d.state, d.player)}: {describeAction(d.action, d.state)}
                 </h3>
+                {d.player === 0 && (
+                  <button onClick={() => setExploreFrom(idx)}>What if I'd played differently here?</button>
+                )}
                 {d.player !== 0 && <p className="muted">Shown from {seatName(d.state, d.player)}'s seat, using only what they could see.</p>}
                 {ex && an ? (
                   <ExplanationView ex={ex} an={an} />
@@ -153,7 +162,10 @@ export function ReviewView({ record, onClose }: { record: HandRecord; onClose: (
                       <GradeTag an={analyses[i]} i={i} decisions={decisions} />
                     ) : (
                       <span className="muted">…</span>
-                    )}
+                    )}{' '}
+                    <button className="link" onClick={() => setExploreFrom(i)} title="Replay from here with a different move">
+                      what if…?
+                    </button>
                   </li>
                 ),
               )}

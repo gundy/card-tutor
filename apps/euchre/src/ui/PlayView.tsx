@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { type Card, type Suit, SUIT_NAME, SUIT_SYMBOL, cardLabel, fullSuit, isRed, SUITS, suitOf } from '../engine/cards';
 import { type HandState, legalCards, playedCards, scoreIndex } from '../engine/game';
 import { seatName } from '../ai/explain';
@@ -75,6 +75,8 @@ export function PlayView({ game }: { game: Game }) {
   const s = g.hand;
   const [review, setReview] = useState<HandRecord | null>(null);
   const [showSettings, setShowSettings] = useState(false);
+  // Bots wait while you review or explore.
+  useEffect(() => g.setSuspended(review !== null), [review, g.setSuspended]);
   const myTurn = s.turn === 0 && ['bid1', 'bid2', 'discard', 'play'].includes(s.phase) && !g.paused;
   const reveal = [...Array(s.rules.numPlayers).keys()].map((p) => p === 0 || g.settings.openHands || s.phase === 'handOver');
   const playable = myTurn && !g.shownTrick ? (s.phase === 'discard' ? s.hands[0] : s.phase === 'play' ? legalCards(s, 0) : []) : [];
@@ -151,6 +153,11 @@ export function PlayView({ game }: { game: Game }) {
           )}
           {g.awaitingFeedback && <p className="muted">Checking your play…</p>}
           {!g.settings.liveFeedback && !g.hint && <p className="muted">Live feedback is off. Ask for a hint, or review the hand when it ends.</p>}
+          {g.decisions.some((d) => d.player === 0) && (
+            <button className="link" onClick={() => setReview(g.currentRecord)}>
+              Review this hand so far / what if…?
+            </button>
+          )}
           {g.tally.decisions > 0 && (
             <p className="tally">
               This session: {g.tally.best}/{g.tally.decisions} good or best · {g.tally.mistakes} mistake
@@ -219,7 +226,7 @@ export function PlayView({ game }: { game: Game }) {
         </div>
       )}
 
-      {review && <ReviewView record={review} onClose={() => setReview(null)} />}
+      {review && <ReviewView record={review} onClose={() => setReview(null)} aiLevel={g.settings.aiLevel} />}
       {showSettings && <SettingsPanel game={g} onClose={() => setShowSettings(false)} />}
     </div>
   );

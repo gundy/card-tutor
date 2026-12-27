@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ExplanationView, MistakeBanner, Modal, Panel, signed } from '@tutor/ui';
 import { type Card, cardLabel, sortCards } from '../engine/cards';
 import { type CribState, discardCount, scoreSlot } from '../engine/game';
@@ -12,7 +12,9 @@ import { Board, slotNames } from './Board';
 import { CribTable } from './CribTable';
 import { ShowPanel } from './ShowPanel';
 import { SettingsPanel } from './SettingsPanel';
-import { HandRecap } from './HandRecap';
+import { DecisionList, HandRecap } from './HandRecap';
+import { ExploreView } from './ExploreView';
+import type { HandLog } from './useCribGame';
 
 function DiscardTable({ an, chosen }: { an: DiscardAnalysis; chosen?: Card[] }) {
   const isChosen = (d: Card[]) => !!chosen && d.every((c) => chosen.includes(c));
@@ -96,7 +98,10 @@ function EventLog({ s }: { s: CribState }) {
 export function PlayView({ g }: { g: CribGame }) {
   const s = g.game;
   const [showSettings, setShowSettings] = useState(false);
-  const [recap, setRecap] = useState<CribState | null>(null);
+  const [recap, setRecap] = useState<HandLog | null>(null);
+  const [explore, setExplore] = useState<{ log: HandLog; start: number } | null>(null);
+  // Bots wait while you explore.
+  useEffect(() => g.setSuspended(explore !== null), [explore, g.setSuspended]);
   const n = s.rules.numPlayers;
   const k = discardCount(s.rules);
   const reveal = [...Array(n).keys()].map((p) => p === 0 || g.settings.openHands);
@@ -184,6 +189,12 @@ export function PlayView({ g }: { g: CribGame }) {
             </div>
           )}
           {!g.settings.liveFeedback && !g.hint && <p className="muted">Live grading is off. Ask for a hint whenever it's your turn.</p>}
+          {g.decisions.some((d) => d.player === 0 && d.action.type !== 'count') && !explore && (
+            <details className="whatif">
+              <summary className="link">What if…? (this hand so far)</summary>
+              <DecisionList log={g.currentLog} onExplore={(i) => setExplore({ log: g.currentLog, start: i })} />
+            </details>
+          )}
           {g.tally.decisions > 0 && (
             <p className="tally">
               This session: {g.tally.good}/{g.tally.decisions} good or best · {g.tally.mistakes} mistake{g.tally.mistakes === 1 ? '' : 's'} · ~
@@ -205,7 +216,7 @@ export function PlayView({ g }: { g: CribGame }) {
               {g.history.map((h) => (
                 <li key={h.hand}>
                   Hand {h.hand} ({seatName(h.final, h.final.dealer)} dealt){' '}
-                  <button className="link" onClick={() => setRecap(h.final)}>
+                  <button className="link" onClick={() => setRecap(h)}>
                     recap
                   </button>
                 </li>
@@ -215,10 +226,11 @@ export function PlayView({ g }: { g: CribGame }) {
         )}
       </aside>
 
-      {s.phase === 'handOver' && !recap && (
+      {s.phase === 'handOver' && !recap && !explore && (
         <Modal wide>
           <h2>Hand {s.handNumber} complete</h2>
           <HandRecap s={s} />
+          <DecisionList log={g.currentLog} onExplore={(i) => setExplore({ log: g.currentLog, start: i })} />
           <div className="modal-actions">
             <button className="primary" onClick={g.nextHand}>
               Next hand
@@ -226,7 +238,7 @@ export function PlayView({ g }: { g: CribGame }) {
           </div>
         </Modal>
       )}
-      {s.phase === 'gameOver' && !recap && (
+      {s.phase === 'gameOver' && !recap && !explore && (
         <Modal wide>
           <h2>{s.winner === scoreSlot(s.rules, 0) ? 'You win!' : `${names[s.winner!]} win${n === 4 ? '' : 's'}`}</h2>
           <p>
@@ -234,6 +246,7 @@ export function PlayView({ g }: { g: CribGame }) {
             {Math.min(...s.scores) < 61 ? ' (double skunk!)' : Math.min(...s.scores) < 91 ? ' (skunk!)' : ''}
           </p>
           <HandRecap s={s} />
+          <DecisionList log={g.currentLog} onExplore={(i) => setExplore({ log: g.currentLog, start: i })} />
           <div className="modal-actions">
             <button className="primary" onClick={() => g.newMatch()}>
               New game
@@ -241,15 +254,17 @@ export function PlayView({ g }: { g: CribGame }) {
           </div>
         </Modal>
       )}
-      {recap && (
+      {recap && !explore && (
         <Modal wide>
-          <h2>Hand {recap.handNumber} recap</h2>
-          <HandRecap s={recap} />
+          <h2>Hand {recap.final.handNumber} recap</h2>
+          <HandRecap s={recap.final} />
+          <DecisionList log={recap} onExplore={(i) => setExplore({ log: recap, start: i })} />
           <div className="modal-actions">
             <button onClick={() => setRecap(null)}>Close</button>
           </div>
         </Modal>
       )}
+      {explore && <ExploreView log={explore.log} start={explore.start} level={g.settings.aiLevel} onClose={() => setExplore(null)} />}
       {showSettings && <SettingsPanel g={g} onClose={() => setShowSettings(false)} />}
     </div>
   );

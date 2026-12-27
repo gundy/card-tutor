@@ -185,3 +185,16 @@ button.card:disabled { opacity: 1; }
 
 .sibling-links { margin-left: auto; display: flex; gap: 14px; font-size: 14px; }
 .sibling-links a { color: var(--accent); text-decoration: none; }
+
+/* ---------- What-if explorer ---------- */
+.explore-body { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 16px; margin-top: 10px; }
+.explore-line { margin: 0; padding-left: 22px; font-size: 13px; max-height: 320px; overflow: auto; }
+.explore-line li { margin: 1px 0; color: var(--muted); }
+.explore-line li.human { color: var(--ink); font-weight: 600; }
+.explore-line li.current { background: #fff7d6; border-radius: 4px; }
+.branch-mark { margin-left: 4px; color: var(--accent); }
+.branch-list td:first-child { max-width: 220px; }
+.explore-prompt { font-weight: 600; margin: 8px 0; }
+.explore-note { font-size: 13px; color: var(--muted); }
+.tried-tag { font-size: 11px; color: var(--accent); margin-left: 6px; }
+@media (max-width: 1000px) { .explore-body { grid-template-columns: 1fr; } }

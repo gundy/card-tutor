@@ -5,6 +5,29 @@ import { type CribState, handSummary, showScore } from '../engine/game';
 import { seatName } from '../ai/explain';
 import { slotNames } from './Board';
 import { Breakdown, HandWithStarter } from './ShowPanel';
+import type { HandLog } from './useCribGame';
+import { describeCribAction } from './describe';
+
+/** Your decisions in a hand, each with a "what if…?" link to explore another move from there. */
+export function DecisionList({ log, onExplore }: { log: HandLog; onExplore: (i: number) => void }) {
+  const mine = log.decisions.map((d, i) => ({ d, i })).filter(({ d }) => d.player === 0 && d.action.type !== 'count');
+  if (!mine.length) return null;
+  return (
+    <section>
+      <h3>Your decisions</h3>
+      <ol className="decision-list">
+        {mine.map(({ d, i }) => (
+          <li key={i}>
+            {describeCribAction(d.state, d.action).replace(/^You: /, '')}{' '}
+            <button className="link" onClick={() => onExplore(i)} title="Replay from here with a different move">
+              what if…?
+            </button>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
 
 export function HandRecap({ s }: { s: CribState }) {
   const names = slotNames(s);
