@@ -1,0 +1,20 @@
+{
+  "name": "@tutor/cribbage",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5174",
+    "build": "tsc -b && vite build",
+    "typecheck": "tsc -b",
+    "preview": "vite preview --port 4174",
+    "test": "vitest run",
+    "strength": "SCRIPTS=1 vitest run --silent=false strength"
+  },
+  "dependencies": {
+    "@tutor/cards": "*",
+    "@tutor/ui": "*",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  }
+}

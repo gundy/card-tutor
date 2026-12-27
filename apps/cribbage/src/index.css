@@ -1,0 +1,76 @@
+/* Cribbage-specific styles (the shared theme comes from @tutor/ui/theme.css). */
+:root { --felt: #1f4f6d; --felt-dark: #163a52; }
+
+.table {
+  position: relative;
+  background: radial-gradient(ellipse at center, var(--felt) 0%, var(--felt-dark) 100%);
+  border-radius: 24px;
+  min-height: 520px;
+  display: grid;
+  grid-template-columns: 1fr 1.6fr 1fr;
+  grid-template-rows: auto 1fr auto;
+  grid-template-areas: '. top .' 'left center right' 'bottom bottom bottom';
+  padding: 14px;
+  gap: 8px;
+  box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.35);
+}
+.seat { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.seat-top { grid-area: top; }
+.seat-left { grid-area: left; justify-content: center; }
+.seat-right { grid-area: right; justify-content: center; }
+.seat-bottom { grid-area: bottom; }
+.seat-label { color: #fff; display: flex; gap: 6px; align-items: center; font-weight: 600; }
+.seat.turn .seat-label .name { background: var(--gold); color: #222; padding: 0 8px; border-radius: 10px; }
+.chip { font-size: 11px; padding: 1px 6px; border-radius: 8px; background: rgba(255, 255, 255, 0.2); font-weight: 600; }
+.chip.dealer { background: #fff; color: #222; }
+.chip.go { background: var(--warn); color: #fff; }
+.hand { display: flex; gap: 4px; flex-wrap: wrap; justify-content: center; }
+.hand.human { gap: 8px; min-height: 100px; align-items: flex-end; }
+.seat-left .hand, .seat-right .hand { max-width: 220px; }
+.played-row { display: flex; gap: 2px; }
+
+.crib-center { grid-area: center; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; }
+.deck-area { display: flex; gap: 28px; align-items: flex-end; }
+.pile { text-align: center; color: #fff; }
+.pile .caption { font-size: 12px; margin-top: 4px; opacity: 0.85; }
+.crib-stack { display: flex; }
+.crib-stack .card { margin-left: -28px; }
+.crib-stack .card:first-child { margin-left: 0; }
+.crib-cards { display: flex; gap: 3px; }
+.count-area { display: flex; align-items: center; gap: 14px; background: rgba(0, 0, 0, 0.2); padding: 8px 14px; border-radius: 12px; }
+.count { color: #fff; font-size: 36px; font-weight: 800; text-align: center; line-height: 1; min-width: 60px; }
+.count small { color: #fff; opacity: 0.75; font-size: 11px; font-weight: 400; }
+.seq { display: flex; gap: 4px; min-height: 58px; }
+
+/* Board */
+.scorebar { align-items: stretch; }
+.board { flex: 1; min-width: 320px; background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; }
+.board svg { width: 100%; height: auto; display: block; }
+.board-legend { display: flex; gap: 16px; font-size: 13px; margin-top: 4px; }
+.board-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 2px; }
+.score.meta { flex-direction: column; align-items: flex-end; gap: 6px; }
+.board-notes { margin: 0; padding-left: 18px; font-size: 13.5px; }
+
+/* Show, breakdowns and recap */
+.show-panel { margin-top: 12px; }
+.breakdown { border-collapse: collapse; font-size: 13.5px; margin: 6px 0; min-width: 280px; }
+.breakdown td { padding: 2px 6px; border-bottom: 1px solid var(--line); }
+.breakdown td.pts { text-align: right; font-weight: 700; }
+.breakdown tr.total td { border-top: 2px solid var(--ink); font-weight: 700; }
+.starter-sep { display: inline-flex; align-items: center; gap: 6px; margin-left: 10px; color: var(--muted); }
+.count-input { display: flex; gap: 8px; align-items: center; margin: 8px 0; }
+.count-input input { width: 70px; font: inherit; padding: 4px 6px; }
+.event-log ol { margin: 0; padding-left: 18px; font-size: 13px; }
+.history { margin: 0; padding-left: 18px; font-size: 13px; }
+.recap-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.recap h3 { font-size: 14px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+.recap-row { display: flex; align-items: center; gap: 3px; margin: 3px 0; font-size: 13px; }
+.recap-row .who { width: 70px; }
+.peg-seq { display: flex; gap: 6px; flex-wrap: wrap; padding: 4px 0; border-bottom: 1px dashed var(--line); }
+.peg-play { display: flex; flex-direction: column; align-items: center; }
+.peg-play small { font-size: 10.5px; }
+.peg-play.scored small { color: var(--good); font-weight: 700; }
+.peg-events { font-size: 12.5px; padding-left: 18px; }
+.show-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+.recap-totals { max-width: 520px; margin-top: 12px; }
+.count-drill { display: flex; gap: 8px; align-items: center; margin: 8px 0 12px; }
