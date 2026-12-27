@@ -7,6 +7,14 @@ import { type CribState, discardCount, sameSide } from '../engine/game';
 import { scoreHand } from '../engine/scoring';
 import { boardPosition } from './board';
 
+/** Seed from the position, so analysing the same position twice gives the same answer. */
+export function positionSeed(s: CribState, p: number): number {
+  const key = JSON.stringify([p, s.dealer, s.scores, s.hands, s.toPlay, s.plays, s.starter, s.discards[p]]);
+  let h = 0x811c9dc5;
+  for (let i = 0; i < key.length; i++) h = Math.imul(h ^ key.charCodeAt(i), 0x01000193);
+  return h >>> 0;
+}
+
 export interface DiscardOption {
   discard: Card[];
   keep: Card[];
@@ -38,7 +46,7 @@ export interface DiscardAnalysis {
 const PEG_ESTIMATE: Record<number, number> = { 2: 3, 3: 2.5, 4: 2.5 };
 
 export function analyzeDiscard(s: CribState, p: number, opts: { samples?: number; seed?: number } = {}): DiscardAnalysis {
-  const rng: Rng = makeRng(opts.seed ?? (Math.random() * 2 ** 32) >>> 0);
+  const rng: Rng = makeRng(opts.seed ?? positionSeed(s, p));
   const hand = s.hands[p];
   const k = discardCount(s.rules);
   const pool = newDeck().filter((c) => !hand.includes(c));

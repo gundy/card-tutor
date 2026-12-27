@@ -3,7 +3,7 @@ import type { Card } from '../engine/cards';
 import { SUIT_NAME, cardLabel, sortHand } from '../engine/cards';
 import { describeAction, handResult } from '../engine/game';
 import type { Analysis } from '../ai/analysis';
-import { gradeChoice, GRADE_LABEL } from '../ai/analysis';
+import { coachSamples, gradeChoice, GRADE_LABEL } from '../ai/analysis';
 import { analyzeAsync } from '../ai/client';
 import { explain, seatName } from '../ai/explain';
 import type { HandRecord } from './useGame';
@@ -27,7 +27,7 @@ export function ReviewView({ record, onClose }: { record: HandRecord; onClose: (
   const request = (i: number) => {
     if (requested.current.has(i)) return;
     requested.current.add(i);
-    analyzeAsync(decisions[i].state, decisions[i].state.phase === 'play' ? 120 : 60).then((an) =>
+    analyzeAsync(decisions[i].state, coachSamples(decisions[i].state)).then((an) =>
       setAnalyses((a) => ({ ...a, [i]: an })),
     );
   };

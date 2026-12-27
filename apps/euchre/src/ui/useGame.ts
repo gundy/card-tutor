@@ -12,7 +12,7 @@ import {
   scoreSlots,
 } from '../engine/game';
 import type { Analysis } from '../ai/analysis';
-import { gradeChoice } from '../ai/analysis';
+import { coachSamples, gradeChoice } from '../ai/analysis';
 import { type AiLevel, analyzeAsync, botAction } from '../ai/client';
 import { type Explanation, explain } from '../ai/explain';
 
@@ -169,7 +169,9 @@ export function useGame() {
       setAwaitingFeedback(true);
       const decisionIndex = decisions.length;
       const myHand = handId.current;
-      analyzeAsync(before, before.phase === 'play' ? 100 : 50)
+      // Grade with the same analysis the hint showed, if you asked for one here.
+      const fromHint = hint && hint.state === before ? Promise.resolve(hint.an) : null;
+      (fromHint ?? analyzeAsync(before, coachSamples(before)))
         .then((an) => {
           if (myHand !== handId.current) return;
           const ex = explain(before, an, a);
@@ -187,7 +189,7 @@ export function useGame() {
           if (myHand === handId.current) setAwaitingFeedback(false);
         });
     },
-    [apply, decisions.length, settings.liveFeedback, settings.pauseOnMistakes],
+    [apply, decisions.length, settings.liveFeedback, settings.pauseOnMistakes, hint],
   );
 
   /** Undo the human's last decision (and anything after it). */
@@ -206,7 +208,7 @@ export function useGame() {
     const st = handRef.current;
     if (st.turn !== 0) return;
     setHintLoading(true);
-    analyzeAsync(st, st.phase === 'play' ? 150 : 70)
+    analyzeAsync(st, coachSamples(st))
       .then((an) => {
         if (handRef.current === st) setHint({ ex: explain(st, an), an, state: st });
       })

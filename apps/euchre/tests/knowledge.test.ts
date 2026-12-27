@@ -28,3 +28,25 @@ describe('analysis uses only the deciding player\'s knowledge', () => {
     expect(checked).toBeGreaterThan(20);
   });
 });
+
+describe('coaching consistency', () => {
+  it('re-analysing a position gives the same answer, and the recommended play always grades as best', async () => {
+    const { coachSamples, gradeChoice } = await import('../src/ai/analysis');
+    const rng = makeRng(77);
+    let checked = 0;
+    for (let g = 0; g < 25; g++) {
+      let s: HandState = dealHand({ ...DEFAULT_RULES, stickDealer: true }, g % 4, rng);
+      const stopAt = Math.floor(rng() * 14);
+      for (let k = 0; k < stopAt && s.phase !== 'handOver'; k++) s = applyAction(s, heuristicAction(s, 'solid', rng));
+      if (s.phase === 'handOver' || s.phase === 'passedOut') continue;
+      const a = analyze(s, { samples: 20 });
+      const b = analyze(s, { samples: 20 });
+      expect(b.options).toEqual(a.options);
+      expect(gradeChoice(a, a.best.action).grade).toBe('best');
+      for (const o of a.options) expect(o.se).toBeGreaterThanOrEqual(0);
+      void coachSamples;
+      checked++;
+    }
+    expect(checked).toBeGreaterThan(10);
+  }, 60000);
+});

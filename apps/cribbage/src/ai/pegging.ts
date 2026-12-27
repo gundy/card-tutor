@@ -6,6 +6,7 @@ import { type Card, type Rng, cardValue, makeRng, newDeck, rankNum, rankOf, shuf
 import { type CribState, applyAction, playable, sameSide, scoreSlot, slotCount } from '../engine/game';
 import { peggingScore, sumPoints } from '../engine/scoring';
 import type { BoardMode } from './board';
+import { positionSeed } from './discard';
 
 /** Cards player p hasn't seen (could be in other hands, the crib or the stock). */
 export function unseenFor(s: CribState, p: number, hand: Card[] = s.dealt[p]): Card[] {
@@ -132,7 +133,7 @@ function rolloutPegging(s: CribState): CribState {
 }
 
 export function analyzePeg(s: CribState, p: number, opts: { samples?: number; seed?: number } = {}): PegAnalysis {
-  const rng = makeRng(opts.seed ?? (Math.random() * 2 ** 32) >>> 0);
+  const rng = makeRng(opts.seed ?? positionSeed(s, p));
   const samples = opts.samples ?? 250;
   const cards = playable(s, p);
   const acc = new Map(cards.map((c) => [c, { mine: 0, theirs: 0 }]));

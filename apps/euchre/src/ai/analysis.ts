@@ -31,6 +31,13 @@ export interface OptionStat {
   myTricks: number;
   /** For bidding "pass": how often nobody names trump. */
   pPassOut?: number;
+  /**
+   * Standard error of (best option − this option), from the paired samples (every option is
+   * scored on the same deals). Gaps within about two of these are sampling noise, not real.
+   */
+  se: number;
+  /** Per-sample net points (internal; removed before the analysis is returned). */
+  vals?: number[];
 }
 
 export interface Analysis {
@@ -145,11 +152,14 @@ interface Acc {
   myTricks: number;
   passOut: number;
   contracts: number;
+  vals: number[];
 }
-const newAcc = (): Acc => ({ ev: 0, make: 0, march: 0, euchre: 0, myTricks: 0, passOut: 0, contracts: 0 });
+const newAcc = (): Acc => ({ ev: 0, make: 0, march: 0, euchre: 0, myTricks: 0, passOut: 0, contracts: 0, vals: [] });
 
 function record(acc: Acc, st: HandState, me: number, makerTricks: number) {
-  acc.ev += netPoints(st, me, makerTricks);
+  const pts = netPoints(st, me, makerTricks);
+  acc.ev += pts;
+  acc.vals.push(pts);
   acc.contracts++;
   if (makerTricks >= 3) acc.make++;
   if (makerTricks === 5) acc.march++;
@@ -168,7 +178,21 @@ function finish(action: Action, label: string, acc: Acc, samples: number): Optio
     pEuchre: acc.euchre / c,
     myTricks: acc.myTricks / c,
     pPassOut: acc.passOut / samples,
+    se: 0,
+    vals: acc.vals,
   };
+}
+
+/** Samples used for coaching, so hints, grades, reviews and drills all agree. */
+export const COACH_SAMPLES = { play: 150, other: 70 };
+export const coachSamples = (s: HandState) => (s.phase === 'play' ? COACH_SAMPLES.play : COACH_SAMPLES.other);
+
+/** A seed derived from the position, so analysing the same position twice gives the same answer. */
+export function positionSeed(s: HandState): number {
+  const key = JSON.stringify([s.dealer, s.hands, s.upCard, s.phase, s.turn, s.bids, s.trump, s.tricks, s.discarded]);
+  let h = 0x811c9dc5;
+  for (let i = 0; i < key.length; i++) h = Math.imul(h ^ key.charCodeAt(i), 0x01000193);
+  return h >>> 0;
 }
 
 export interface AnalyzeOptions {
@@ -191,7 +215,7 @@ export function analyze(s: HandState, opts: AnalyzeOptions = {}): Analysis {
     }
   }
   const me = s.turn;
-  const rng: Rng = makeRng(opts.seed ?? (Math.random() * 2 ** 32) >>> 0);
+  const rng: Rng = makeRng(opts.seed ?? positionSeed(s));
   const actions = legalActions(s);
   const bias = biddingBias(s, me);
 
@@ -239,6 +263,7 @@ export function analyze(s: HandState, opts: AnalyzeOptions = {}): Analysis {
         st = playOutBidding(st);
         if (st.phase === 'passedOut') {
           accs[k].passOut++;
+          accs[k].vals.push(0);
           return;
         }
         record(accs[k], st, me, solveFromStart(st));
@@ -252,6 +277,20 @@ export function analyze(s: HandState, opts: AnalyzeOptions = {}): Analysis {
 
 function pack(s: HandState, me: number, options: OptionStat[], samples: number): Analysis {
   const sorted = options.slice().sort((a, b) => b.ev - a.ev);
+  const best = sorted[0].vals ?? [];
+  for (const o of sorted) {
+    const v = o.vals ?? [];
+    const n = Math.min(v.length, best.length);
+    if (o !== sorted[0] && n > 1) {
+      let mean = 0;
+      for (let i = 0; i < n; i++) mean += best[i] - v[i];
+      mean /= n;
+      let ss = 0;
+      for (let i = 0; i < n; i++) ss += (best[i] - v[i] - mean) ** 2;
+      o.se = Math.sqrt(ss / (n - 1) / n);
+    }
+    delete o.vals;
+  }
   return { player: me, phase: s.phase, options: sorted, best: sorted[0], samples };
 }
 
@@ -259,13 +298,20 @@ export function statFor(an: Analysis, a: Action): OptionStat | undefined {
   return an.options.find((o) => sameAction(o.action, a));
 }
 
+/** Smallest gap treated as real: at least 0.04 points, and at least two standard errors. */
+export const noiseMargin = (o: OptionStat) => Math.max(0.04, 2 * o.se);
+
+/** Is this option statistically tied with the best? */
+export const tiedWithBest = (an: Analysis, o: OptionStat) => an.best.ev - o.ev <= noiseMargin(o);
+
 /** How costly a choice was relative to the best option (thresholds in points per hand). */
-export function gradeChoice(an: Analysis, a: Action): { grade: Grade; loss: number } {
+export function gradeChoice(an: Analysis, a: Action): { grade: Grade; loss: number; tie: boolean } {
   const st = statFor(an, a);
-  if (!st) return { grade: 'best', loss: 0 };
-  const loss = an.best.ev - st.ev;
-  // Allow for sampling noise: tiny differences count as equal.
-  return { grade: gradeLoss(loss, [0.04, 0.15, 0.35, 0.7]), loss };
+  if (!st) return { grade: 'best', loss: 0, tie: false };
+  const loss = Math.max(0, an.best.ev - st.ev);
+  // Differences within the sampling noise count as equal to the best.
+  if (tiedWithBest(an, st)) return { grade: 'best', loss: 0, tie: st !== an.best };
+  return { grade: gradeLoss(loss, [0.04, 0.15, 0.35, 0.7]), loss, tie: false };
 }
 
 export { GRADE_LABEL };

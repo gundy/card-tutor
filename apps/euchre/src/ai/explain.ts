@@ -3,7 +3,7 @@
 import { type Card, type Suit, SUIT_NAME, SUIT_SYMBOL, cardLabel, cardName, effSuit, isTrump, rankInSuit, suitOf } from '../engine/cards';
 import { type Action, type HandState, describeAction, isMakerSide, partnerOf, sameAction } from '../engine/game';
 import type { CoachExplanation } from '@tutor/ui';
-import { type Analysis, type OptionStat, GRADE_LABEL, gradeChoice } from './analysis';
+import { type Analysis, type OptionStat, GRADE_LABEL, gradeChoice, tiedWithBest } from './analysis';
 import { chooseDiscard, evaluateBid, heuristicBid, heuristicPlay, isBoss, playContext, thresholds } from './heuristics';
 
 export type Explanation = CoachExplanation;
@@ -89,7 +89,7 @@ function playReasons(s: HandState, me: number, an: Analysis): string[] {
   const best = an.best.action as { card: Card };
   const rule = heuristicPlay(s, me);
   const reasons: string[] = [];
-  const ties = an.options.filter((o) => an.best.ev - o.ev < 0.04);
+  const ties = an.options.filter((o) => tiedWithBest(an, o));
   if (ties.length > 1)
     reasons.push(`It barely matters among ${ties.map((o) => cardLabel((o.action as { card: Card }).card)).join(', ')}: they score about the same.`);
   if (rule.card === best.card || ties.some((o) => (o.action as { card: Card }).card === rule.card)) reasons.push(`Principle: ${rule.rule}`);
@@ -189,7 +189,9 @@ export function explain(s: HandState, an: Analysis, chosen?: Action): Explanatio
     const label = describeAction(chosen, s);
     const text =
       g.grade === 'best'
-        ? `${label} was the best choice.`
+        ? g.tie
+          ? `${label} is as good as ${an.best.label}: the difference is within the simulation's margin of error.`
+          : `${label} was the best choice.`
         : `${label} costs about ${g.loss.toFixed(2)} pts per hand on average compared with ${an.best.label}.`;
     verdict = { grade: g.grade, label: GRADE_LABEL[g.grade], loss: g.loss, text };
   }

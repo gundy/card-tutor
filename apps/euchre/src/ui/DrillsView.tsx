@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Card } from '../engine/cards';
 import { type Action, type HandState, type NumPlayers, legalCards } from '../engine/game';
 import type { Analysis } from '../ai/analysis';
-import { gradeChoice } from '../ai/analysis';
+import { coachSamples, gradeChoice } from '../ai/analysis';
 import { analyzeAsync } from '../ai/client';
 import { type DrillType, DRILL_INFO, generateDrill } from '../ai/drills';
 import { explain, seatName } from '../ai/explain';
@@ -36,7 +36,7 @@ export function DrillsView() {
       const type = types[Math.floor(Math.random() * types.length)];
       const st = generateDrill(type, numPlayers, stickDealer, Math.random);
       if (!st) continue;
-      const an = await analyzeAsync(st, st.phase === 'play' ? 150 : 70);
+      const an = await analyzeAsync(st, coachSamples(st));
       if (my !== gen.current) return;
       const spread = an.best.ev - an.options[an.options.length - 1].ev;
       // Skip positions where the choice hardly matters.

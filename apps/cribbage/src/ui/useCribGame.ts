@@ -149,10 +149,11 @@ export function useCribGame() {
     setGame(applyAction(before, { type: 'discard', player: 0, cards: selected }));
     setSelected([]);
     if (settings.liveFeedback) {
-      const an = analyzeDiscard(before, 0);
+      // Grade with the same analysis the hint showed, if you asked for one here.
+      const an = hint && hint.state === before && 'endgameNeed' in hint.an ? hint.an : analyzeDiscard(before, 0);
       grade(before, explainDiscard(before, 0, an, selected), an, selected);
     }
-  }, [selected, settings.liveFeedback, grade]);
+  }, [selected, settings.liveFeedback, grade, hint]);
 
   const play = useCallback(
     (c: Card) => {
@@ -161,11 +162,11 @@ export function useCribGame() {
       setHint(null);
       setGame(applyAction(before, { type: 'play', card: c }));
       if (settings.liveFeedback) {
-        const an = analyzePeg(before, 0);
+        const an = hint && hint.state === before && !('endgameNeed' in hint.an) ? hint.an : analyzePeg(before, 0);
         if (an.options.length > 1) grade(before, explainPeg(before, 0, an, c), an, c);
       }
     },
-    [settings.liveFeedback, grade],
+    [settings.liveFeedback, grade, hint],
   );
 
   /** Counting practice: submit your count for the current show item. */
